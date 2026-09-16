@@ -437,6 +437,16 @@ function createWindow() {
     return { action: 'deny' };
   });
 
+  // SECURITY: Prevent the main BrowserWindow from navigating to external URLs.
+  // The chrome renderer must always display the local file:// UI. If an attacker
+  // achieves script execution in the renderer, they cannot navigate the window
+  // to an attacker-controlled page that would inherit the preload bridge.
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('file://')) {
+      event.preventDefault();
+    }
+  });
+
   const burnerSession = session.fromPartition('burner-session');
   setupRequestInterception(burnerSession);
   setupRequestInterception(session.defaultSession);
@@ -448,6 +458,21 @@ app.on('web-contents-created', (event, contents) => {
     setupRequestInterception(contents.session);
   }
   fingerprintEnforcer.injectIntoWebContents(contents);
+
+  // SECURITY: Prevent webview injection attacks (V-004).
+  // Strip dangerous webPreferences from any dynamically created <webview> tags
+  // to prevent XSS-to-RCE escalation via nodeIntegration or sandbox bypass.
+  contents.on('will-attach-webview', (e, webPreferences) => {
+    // Strip dangerous flags
+    delete webPreferences.preload;
+    delete webPreferences.preloadURL;
+    webPreferences.nodeIntegration = false;
+    webPreferences.nodeIntegrationInSubFrames = false;
+    webPreferences.contextIsolation = true;
+    webPreferences.sandbox = true;
+    webPreferences.webSecurity = true;
+    webPreferences.enableRemoteModule = false;
+  });
 });
 
 // ═══ Request Interception ═══

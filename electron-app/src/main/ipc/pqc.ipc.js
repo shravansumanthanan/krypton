@@ -14,10 +14,11 @@ module.exports = function registerPqcHandlers(ipcMain, services) {
   // PQC Engine — Real Keygen
   ipcMain.handle('pqc-keygen', async () => {
     const result = pqcEngine.kemKeygen();
+    // SECURITY: Never expose raw key material over IPC (V-005).
+    // Secret key stays in main process only.
     return {
       publicKeyHex: result.publicKeyHex,
       publicKeyBytes: result.publicKeyBytes,
-      secretKeyBytes: result.secretKeyBytes,
       ms: result.ms,
     };
   });
@@ -32,9 +33,9 @@ module.exports = function registerPqcHandlers(ipcMain, services) {
       throw new Error('Invalid public key length for ML-KEM-768');
     }
     const result = pqcEngine.kemEncapsulate(publicKeyHex);
+    // SECURITY: Never expose shared secret over IPC (V-005).
     return {
       cipherTextHex: result.cipherTextHex,
-      sharedSecretHex: result.sharedSecretHex,
       cipherTextBytes: result.cipherTextBytes,
       ms: result.ms,
     };
@@ -43,10 +44,10 @@ module.exports = function registerPqcHandlers(ipcMain, services) {
   // PQC Engine — DSA Keygen
   ipcMain.handle('pqc-dsa-keygen', async () => {
     const result = pqcEngine.dsaKeygen();
+    // SECURITY: Never expose raw key material over IPC (V-005).
     return {
       publicKeyHex: result.publicKeyHex,
       publicKeyBytes: result.publicKeyBytes,
-      secretKeyBytes: result.secretKeyBytes,
       ms: result.ms,
     };
   });

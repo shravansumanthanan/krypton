@@ -640,8 +640,12 @@ function createWebview(tabId, url) {
     const tab = getTab(tabId);
     if (tab && e.favicons && e.favicons.length > 0) {
       tab.favicon = e.favicons[0];
-      tab.tabEl.querySelector('.tab-favicon').innerHTML =
-        `<img src="${e.favicons[0]}" data-fallback="tab-favicon">`;
+      const faviconContainer = tab.tabEl.querySelector('.tab-favicon');
+      faviconContainer.textContent = '';
+      const img = document.createElement('img');
+      img.src = e.favicons[0];
+      img.dataset.fallback = 'tab-favicon';
+      faviconContainer.appendChild(img);
       // Update the history entry with the favicon
       updateHistoryEntry(tab._historyTs, { favicon: e.favicons[0] });
     }
@@ -654,7 +658,16 @@ function createWebview(tabId, url) {
   // new-window: open in KryptonBrowser instead of system browser
   wv.addEventListener('new-window', (e) => {
     e.preventDefault();
-    createTab(e.url);
+    // SECURITY: Only allow http/https URLs from webview new-window events (V-007).
+    // Blocks file://, javascript://, krypton:// and other internal protocol access.
+    try {
+      const parsed = new URL(e.url);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        createTab(e.url);
+      }
+    } catch {
+      // Invalid URL — silently ignore
+    }
   });
 
   // did-navigate: also refresh shield counter
@@ -2179,7 +2192,7 @@ function activateReaderMode() {
         let html = '';
         if (result.title) html += '<h1>' + result.title + '</h1>';
         html += result.content || '<p>Could not extract readable content from this page.</p>';
-        $readerContent.innerHTML = window.DOMPurify ? DOMPurify.sanitize(html) : html;
+        $readerContent.innerHTML = sanitizeHTML(html);
       }
     })
     .catch(() => {
@@ -2954,7 +2967,11 @@ function showContextMenu(params, x, y, wv) {
     }
     const el = document.createElement('div');
     el.className = 'ctx-item';
-    el.innerHTML = `<span class="material-icons-outlined">${item.icon}</span>${item.label}`;
+    const iconSpan = document.createElement('span');
+    iconSpan.className = 'material-icons-outlined';
+    iconSpan.textContent = item.icon;
+    el.appendChild(iconSpan);
+    el.appendChild(document.createTextNode(item.label));
     el.addEventListener('click', () => {
       item.action();
       hideContextMenu();

@@ -6,6 +6,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# Security hardening flags (V-010)
+if(NOT MSVC)
+  add_compile_options(-fstack-protector-strong -D_FORTIFY_SOURCE=2)
+  if(NOT APPLE)
+    add_link_options(-Wl,-z,relro -Wl,-z,now)
+  endif()
+endif()
+
 # 1. Configure liboqs for minimal static build
 set(OQS_USE_OPENSSL OFF CACHE BOOL "Do not use OpenSSL" FORCE)
 set(OQS_DIST_BUILD ON CACHE BOOL "Build for distribution" FORCE)

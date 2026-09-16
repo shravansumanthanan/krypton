@@ -205,12 +205,25 @@ static bool PQCHybridKDF(
     const char* SALT = "KryptonBrowser-PQC-v1";
     const size_t salt_len = strlen(SALT);
 
-    // Build input: salt || x25519 || kem
-    size_t total = salt_len + x25519_len + kem_len;
+    // Build input: salt || len(x25519) || x25519 || len(kem) || kem
+    // SECURITY: Length prefixes prevent canonicalization attacks (V-009)
+    // where shifting bytes between x25519 and kem produces identical KDF input.
+    size_t total = salt_len + 4 + x25519_len + 4 + kem_len;
     std::vector<uint8_t> input(total);
-    memcpy(input.data(), SALT, salt_len);
-    memcpy(input.data() + salt_len, x25519_shared, x25519_len);
-    memcpy(input.data() + salt_len + x25519_len, kem_shared, kem_len);
+    size_t offset = 0;
+    memcpy(input.data() + offset, SALT, salt_len);         offset += salt_len;
+    // 4-byte big-endian length prefix for x25519 shared secret
+    input[offset++] = (uint8_t)((x25519_len >> 24) & 0xFF);
+    input[offset++] = (uint8_t)((x25519_len >> 16) & 0xFF);
+    input[offset++] = (uint8_t)((x25519_len >>  8) & 0xFF);
+    input[offset++] = (uint8_t)((x25519_len      ) & 0xFF);
+    memcpy(input.data() + offset, x25519_shared, x25519_len); offset += x25519_len;
+    // 4-byte big-endian length prefix for KEM shared secret
+    input[offset++] = (uint8_t)((kem_len >> 24) & 0xFF);
+    input[offset++] = (uint8_t)((kem_len >> 16) & 0xFF);
+    input[offset++] = (uint8_t)((kem_len >>  8) & 0xFF);
+    input[offset++] = (uint8_t)((kem_len      ) & 0xFF);
+    memcpy(input.data() + offset, kem_shared, kem_len);
 
     // PRK = SHA3-256(input)
     uint8_t prk[32];
@@ -636,6 +649,12 @@ Napi::Value KemDecapsulateAgile(const Napi::CallbackInfo& info) {
     OQS_KEM* kem = OQS_KEM_new(alg.c_str());
     if (!kem) {
         Napi::Error::New(env, "Unsupported KEM algorithm: " + alg).ThrowAsJavaScriptException();
+        return env.Null();
+    }
+    // SECURITY: Validate buffer sizes to prevent out-of-bounds reads (V-006).
+    if (ct.Length() != kem->length_ciphertext || sk.Length() != kem->length_secret_key) {
+        OQS_KEM_free(kem);
+        Napi::TypeError::New(env, "Invalid buffer lengths for " + alg).ThrowAsJavaScriptException();
         return env.Null();
     }
     auto ss = Napi::Buffer<uint8_t>::New(env, kem->length_shared_secret);

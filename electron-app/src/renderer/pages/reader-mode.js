@@ -1,3 +1,4 @@
+import { sanitizeHTML } from '../js/utils.js';
 import { getActiveTab } from '../tabs/tab-manager.js';
 import {
   readerFontSize,
@@ -46,7 +47,7 @@ export function activateReaderMode() {
         let html = '';
         if (result.title) html += '<h1>' + result.title + '</h1>';
         html += result.content || '<p>Could not extract readable content from this page.</p>';
-        $readerContent.innerHTML = window.DOMPurify ? DOMPurify.sanitize(html) : html;
+        $readerContent.innerHTML = sanitizeHTML(html);
       }
     })
     .catch(() => {
