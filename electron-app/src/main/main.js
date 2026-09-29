@@ -621,6 +621,7 @@ function setupRequestInterception(ses) {
       if (isGoogleOrMedia) {
         ua = ua
           .replace(/sterlingsuman\/[0-9.]+\s*/gi, '')
+          .replace(/shravansumanthanan\/[0-9.]+\s*/gi, '')
           .replace(/KryptonBrowser\/[0-9.]+\s*/gi, '');
       } else {
         ua = ua.replace(/\s*$/, ' KryptonBrowser/1.0 PQC-Enabled');
